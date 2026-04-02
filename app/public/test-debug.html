@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Debug Solver Test</title>
+</head>
+<body>
+    <h1>Debug Solver Test</h1>
+    <pre id="output"></pre>
+    
+    <script>
+        window.onerror = function(msg, url, line) {
+            document.getElementById('output').textContent += `ERROR: ${msg} at ${url}:${line}\n`;
+            return false;
+        };
+    </script>
+    
+    <script>
+        document.getElementById('output').textContent = 'Loading solver-5.js...\n';
+    </script>
+    
+    <script src="/solvers/solver-5.js" onload="document.getElementById('output').textContent += 'solver-5.js loaded\n'" onerror="document.getElementById('output').textContent += 'solver-5.js FAILED to load\n'"></script>
+    
+    <script>
+        window.addEventListener('load', function() {
+            document.getElementById('output').textContent += '\nChecking window.WordleSolver5...\n';
+            const solver = window.WordleSolver5;
+            if (solver) {
+                document.getElementById('output').textContent += `FOUND! ${solver.ALL_WORDS.length} words\n`;
+            } else {
+                document.getElementById('output').textContent += 'NOT FOUND\n';
+                document.getElementById('output').textContent += '\nWindow keys starting with Wordle:\n';
+                for (const key in window) {
+                    if (key.startsWith('Wordle')) {
+                        document.getElementById('output').textContent += `  ${key}\n`;
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

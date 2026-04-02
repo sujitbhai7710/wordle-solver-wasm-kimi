@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WordleBot Solver Test</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .test-section {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-section h2 {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+        }
+        .pass {
+            color: #27ae60;
+            font-weight: bold;
+        }
+        .fail {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+        .running {
+            color: #3498db;
+        }
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #2980b9;
+        }
+        button:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+        }
+        .summary {
+            background: #e8f4f8;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 20px;
+        }
+        #log {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 4px;
+            font-family: monospace;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+        .wordle-link {
+            display: inline-block;
+            margin-top: 10px;
+            color: #3498db;
+            text-decoration: none;
+        }
+        .wordle-link:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <h1>WordleBot Solver Test Suite</h1>
+    <p style="text-align: center; color: #666;">
+        Testing our solvers against the original WordleBot algorithm<br>
+        <a href="https://ybenhayun.github.io/wordlebot/" target="_blank" class="wordle-link">
+            Open Original WordleBot ↗
+        </a>
+    </p>
+
+    <div style="text-align: center; margin: 20px 0;">
+        <button id="runAllTests" onclick="runAllTests()">Run All Tests (10 games each)</button>
+        <button id="clearResults" onclick="clearResults()">Clear Results</button>
+    </div>
+
+    <div id="testResults"></div>
+
+    <div id="log"></div>
+
+    <!-- Load all solvers -->
+    <script src="solvers/solver-3.js"></script>
+    <script src="solvers/solver-4.js"></script>
+    <script src="solvers/solver-5.js"></script>
+    <script src="solvers/solver-6.js"></script>
+    <script src="solvers/solver-7.js"></script>
+    <script src="solvers/solver-8.js"></script>
+    <script src="solvers/solver-9.js"></script>
+    <script src="solvers/solver-10.js"></script>
+    <script src="solvers/solver-11.js"></script>
+
+    <script>
+        const solvers = {
+            3: window.WordleSolver3,
+            4: window.WordleSolver4,
+            5: window.WordleSolver5,
+            6: window.WordleSolver6,
+            7: window.WordleSolver7,
+            8: window.WordleSolver8,
+            9: window.WordleSolver9,
+            10: window.WordleSolver10,
+            11: window.WordleSolver11
+        };
+
+        const testResults = {};
+
+        function log(message) {
+            const logEl = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            logEl.innerHTML += `[${timestamp}] ${message}\n`;
+            logEl.scrollTop = logEl.scrollHeight;
+            console.log(message);
+        }
+
+        function clearResults() {
+            document.getElementById('testResults').innerHTML = '';
+            document.getElementById('log').innerHTML = '';
+            for (const key in testResults) {
+                delete testResults[key];
+            }
+        }
+
+        // Simulate a game and count guesses
+        function simulateGame(startingWord, answer, solver) {
+            let guesses = [startingWord];
+            let currentGuess = startingWord;
+            let attempts = 1;
+            const maxAttempts = 20; // Prevent infinite loops
+
+            while (currentGuess !== answer && attempts < maxAttempts) {
+                const pattern = solver.calculateDifference(currentGuess, answer);
+                let possible = solver.ALL_WORDS.filter(w => 
+                    solver.matchesPattern(w, currentGuess, pattern)
+                );
+
+                if (possible.length === 0) break;
+
+                // Get best guess from remaining possibilities
+                const bestGuesses = solver.getBestGuesses(possible, attempts);
+                if (bestGuesses.length === 0) break;
+
+                currentGuess = bestGuesses[0].word;
+                guesses.push(currentGuess);
+                attempts++;
+            }
+
+            return {
+                guesses: guesses,
+                attempts: currentGuess === answer ? attempts : maxAttempts,
+                solved: currentGuess === answer
+            };
+        }
+
+        // Test a single word length
+        async function testWordLength(length, numGames = 10) {
+            const solver = solvers[length];
+            if (!solver) {
+                log(`ERROR: Solver for ${length}-letter words not found!`);
+                return null;
+            }
+
+            log(`Testing ${length}-letter words...`);
+            
+            const results = {
+                length: length,
+                games: [],
+                totalAttempts: 0,
+                solved: 0,
+                failed: 0,
+                averageGuesses: 0
+            };
+
+            // Get random answers from common words
+            const commonWords = solver.COMMON_WORDS;
+            const testAnswers = [];
+            for (let i = 0; i < numGames; i++) {
+                const randomIndex = Math.floor(Math.random() * commonWords.length);
+                testAnswers.push(commonWords[randomIndex]);
+            }
+
+            // Get starting word (first from best guesses with no constraints)
+            const startingGuesses = solver.getBestGuesses(solver.COMMON_WORDS, 0);
+            const startingWord = startingGuesses[0]?.word || solver.COMMON_WORDS[0];
+
+            log(`  Starting word: ${startingWord}`);
+            log(`  Testing ${numGames} games...`);
+
+            for (let i = 0; i < numGames; i++) {
+                const answer = testAnswers[i];
+                const game = simulateGame(startingWord, answer, solver);
+                
+                results.games.push({
+                    answer: answer,
+                    attempts: game.attempts,
+                    solved: game.solved,
+                    guesses: game.guesses
+                });
+
+                results.totalAttempts += game.attempts;
+                if (game.solved) results.solved++;
+                else results.failed++;
+
+                log(`  Game ${i + 1}: ${answer} -> ${game.attempts} guesses (${game.solved ? 'solved' : 'failed'})`);
+            }
+
+            results.averageGuesses = results.totalAttempts / numGames;
+            
+            log(`  Average: ${results.averageGuesses.toFixed(3)} guesses`);
+            log(`  Solved: ${results.solved}/${numGames}`);
+            
+            return results;
+        }
+
+        // Display test results
+        function displayResults(results) {
+            const container = document.getElementById('testResults');
+            
+            const section = document.createElement('div');
+            section.className = 'test-section';
+            section.id = `results-${results.length}`;
+            
+            const html = `
+                <h2>${results.length}-Letter Words Test Results</h2>
+                <div class="summary">
+                    <strong>Starting Word:</strong> ${results.games[0]?.guesses[0] || 'N/A'}<br>
+                    <strong>Average Guesses:</strong> ${results.averageGuesses.toFixed(3)}<br>
+                    <strong>Solved:</strong> ${results.solved}/${results.games.length} (${(results.solved/results.games.length*100).toFixed(1)}%)<br>
+                    <strong>Failed:</strong> ${results.failed}
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Game</th>
+                            <th>Answer</th>
+                            <th>Guesses</th>
+                            <th>Guess Sequence</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${results.games.map((game, i) => `
+                            <tr>
+                                <td>${i + 1}</td>
+                                <td><code>${game.answer}</code></td>
+                                <td>${game.attempts}</td>
+                                <td><code>${game.guesses.join(' → ')}</code></td>
+                                <td class="${game.solved ? 'pass' : 'fail'}">${game.solved ? '✓ SOLVED' : '✗ FAILED'}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+            
+            section.innerHTML = html;
+            container.appendChild(section);
+        }
+
+        // Run all tests
+        async function runAllTests() {
+            const button = document.getElementById('runAllTests');
+            button.disabled = true;
+            button.textContent = 'Running Tests...';
+            
+            clearResults();
+            log('Starting test suite...');
+            log('========================');
+
+            const lengths = [3, 4, 5, 6, 7, 8, 9, 10, 11];
+            
+            for (const length of lengths) {
+                log(`\n--- Testing ${length}-letter words ---`);
+                const results = await testWordLength(length, 10);
+                if (results) {
+                    testResults[length] = results;
+                    displayResults(results);
+                }
+            }
+
+            log('\n========================');
+            log('Test suite complete!');
+            
+            // Display overall summary
+            displayOverallSummary();
+            
+            button.disabled = false;
+            button.textContent = 'Run All Tests (10 games each)';
+        }
+
+        // Display overall summary
+        function displayOverallSummary() {
+            const container = document.getElementById('testResults');
+            
+            const summary = document.createElement('div');
+            summary.className = 'test-section';
+            summary.style.background = '#d4edda';
+            
+            let totalGames = 0;
+            let totalSolved = 0;
+            let totalGuesses = 0;
+            
+            for (const length in testResults) {
+                const r = testResults[length];
+                totalGames += r.games.length;
+                totalSolved += r.solved;
+                totalGuesses += r.totalAttempts;
+            }
+            
+            const overallAverage = totalGuesses / totalGames;
+            const solveRate = (totalSolved / totalGames * 100).toFixed(1);
+            
+            summary.innerHTML = `
+                <h2>Overall Test Summary</h2>
+                <div class="summary" style="background: #c3e6cb;">
+                    <strong>Total Games:</strong> ${totalGames}<br>
+                    <strong>Total Solved:</strong> ${totalSolved}/${totalGames} (${solveRate}%)<br>
+                    <strong>Overall Average Guesses:</strong> ${overallAverage.toFixed(3)}<br>
+                    <br>
+                    <strong>Per-Word-Length Averages:</strong><br>
+                    ${Object.values(testResults).map(r => 
+                        `&nbsp;&nbsp;${r.length}-letter: ${r.averageGuesses.toFixed(3)} guesses (${r.solved}/${r.games.length} solved)`
+                    ).join('<br>')}
+                </div>
+            `;
+            
+            container.insertBefore(summary, container.firstChild);
+        }
+
+        // Initial log
+        log('WordleBot Solver Test Suite loaded');
+        log('Click "Run All Tests" to begin testing');
+    </script>
+</body>
+</html>

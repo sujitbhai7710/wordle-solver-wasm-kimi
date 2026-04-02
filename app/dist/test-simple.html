@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple Solver Test</title>
+</head>
+<body>
+    <h1>Simple Solver Test</h1>
+    <pre id="output"></pre>
+    
+    <script src="/solvers/solver-3.js"></script>
+    <script>
+        window.addEventListener('load', function() {
+            const output = document.getElementById('output');
+            output.textContent = 'Checking solvers...\n';
+            
+            for (let i = 3; i <= 11; i++) {
+                const solver = window['WordleSolver' + i];
+                if (solver) {
+                    output.textContent += `Solver ${i}: OK (${solver.ALL_WORDS?.length || 0} words)\n`;
+                } else {
+                    output.textContent += `Solver ${i}: NOT FOUND\n`;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
